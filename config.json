@@ -1,0 +1,14 @@
+{
+  "host": "0.0.0.0",
+  "port": 8081,
+  "engine_url": "http://127.0.0.1:8089",
+  "model": "small",
+  "device": "cpu",
+  "compute_type": "int8",
+  "warmup_on_start": true,
+  "request_timeout_sec": 60,
+  "engine_startup_timeout_sec": 180,
+  "wsl_venv": "~/venvs/local-stt-bridge",
+  "beam_size": 5,
+  "vad_filter": true
+}
