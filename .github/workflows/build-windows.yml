@@ -54,6 +54,7 @@ jobs:
           Copy-Item -Path "config.json" -Destination "dist/LocalSTTBridge/config.json" -Force
           Copy-Item -Path "README.md" -Destination "dist/LocalSTTBridge/README.md" -Force
           Copy-Item -Path "LICENSE" -Destination "dist/LocalSTTBridge/LICENSE" -Force
+          Copy-Item -Path "THIRD_PARTY_LICENSES.txt" -Destination "dist/LocalSTTBridge/THIRD_PARTY_LICENSES.txt" -Force
 
       - name: Smoke test built LocalSTTBridge.exe (/health and /stt)
         shell: pwsh

@@ -344,17 +344,19 @@ def make_native_handler(
 
 
 def _make_progress_tqdm(state: EngineState, logger: logging.Logger):
-    """Create a tqdm-compatible progress tracker class for huggingface_hub."""
+    """Create a tqdm subclass for huggingface_hub progress tracking (console-safe)."""
+    from tqdm import tqdm as _BaseTqdm  # type: ignore[import-not-found]
+
     last_reported = {"pct": -1}
 
-    class ProgressTqdm:
+    class ProgressTqdm(_BaseTqdm):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
-            self.total = kwargs.get("total") or 0
-            self.n = kwargs.get("initial") or 0
-            self.desc = kwargs.get("desc") or ""
+            kwargs.setdefault("file", io.StringIO())
+            kwargs.setdefault("disable", False)
+            super().__init__(*args, **kwargs)
 
-        def update(self, n: int = 1) -> None:
-            self.n += n
+        def update(self, n: int | float = 1) -> bool | None:
+            res = super().update(n)
             if self.total and self.total > 0:
                 pct = min(100, int((self.n / self.total) * 100))
                 if pct != last_reported["pct"] and (pct % 5 == 0 or pct == 100):
@@ -364,20 +366,8 @@ def _make_progress_tqdm(state: EngineState, logger: logging.Logger):
                         detail=f"モデルをダウンロード中... ({pct}%)",
                         download_progress=pct,
                     )
-                    logger.info("Model download progress: %d%% (%s)", pct, self.desc)
-
-        def close(self) -> None:
-            pass
-
-        def __enter__(self) -> "ProgressTqdm":
-            return self
-
-        def __exit__(self, *args: Any) -> None:
-            self.close()
-
-        def set_description(self, desc: str | None = None, refresh: bool = True) -> None:
-            if desc:
-                self.desc = desc
+                    logger.info("Model download progress: %d%% (%s)", pct, self.desc or "")
+            return res
 
     return ProgressTqdm
 
@@ -438,6 +428,15 @@ def load_and_warmup_model(
                     allow_patterns=allow_patterns,
                     tqdm_class=_make_progress_tqdm(state, logger),
                 )
+                if not (Path(model_path_or_name) / "model.bin").exists():
+                    logger.warning("model.bin missing in %s; retrying with force_download=True", model_path_or_name)
+                    model_path_or_name = huggingface_hub.snapshot_download(
+                        repo_id,
+                        cache_dir=str(model_dir),
+                        allow_patterns=allow_patterns,
+                        force_download=True,
+                        tqdm_class=_make_progress_tqdm(state, logger),
+                    )
                 logger.info("Model files ready in %.2fs: %s", time.monotonic() - t_dl, model_path_or_name)
             except Exception as exc:
                 logger.warning("Pre-download hook skipped (%s); falling back to WhisperModel", exc)

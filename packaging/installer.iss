@@ -23,13 +23,13 @@ AppSupportURL=https://github.com/mowthow-works/LocalSTTBridge/issues
 DefaultDirName={autopf}\LocalSTTBridge
 DefaultGroupName=LocalSTTBridge
 DisableProgramGroupPage=yes
-LicenseFile=..\LICENSE
 OutputDir={#OutputDir}
 OutputBaseFilename=LocalSTTBridge-Setup
 SetupIconFile=app.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+ShowLanguageDialog=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
@@ -37,20 +37,35 @@ CloseApplications=yes
 RestartApplications=no
 
 [Languages]
-Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"; LicenseFile: "LICENSE_ja.txt"
+Name: "english"; MessagesFile: "compiler:Default.isl"; LicenseFile: "..\LICENSE"
+
+[CustomMessages]
+japanese.TaskGroup=追加オプション:
+japanese.TaskStartup=Windows 起動時に LocalSTTBridge を自動起動する
+japanese.TaskFirewall=LAN 内からの接続を許可する (Windows ファイアウォール: 8081/TCP プライベートネットワーク)
+japanese.TaskDesktop=デスクトップにショートカットを作成する
+japanese.UninstallName=LocalSTTBridge のアンインストール
+japanese.LaunchNow=LocalSTTBridge を今すぐ起動する
+
+english.TaskGroup=Additional options:
+english.TaskStartup=Start LocalSTTBridge automatically when Windows starts
+english.TaskFirewall=Allow connections from LAN (Windows Firewall: 8081/TCP Private network)
+english.TaskDesktop=Create a desktop shortcut
+english.UninstallName=Uninstall LocalSTTBridge
+english.LaunchNow=Launch LocalSTTBridge now
 
 [Tasks]
-Name: "startup"; Description: "Windows 起動時に LocalSTTBridge を自動起動する"; GroupDescription: "追加オプション:"
-Name: "firewall"; Description: "LAN 内からの接続を許可する (Windows ファイアウォール: 8081/TCP プライベートネットワーク)"; GroupDescription: "追加オプション:"
-Name: "desktopicon"; Description: "デスクトップにショートカットを作成する"; GroupDescription: "追加オプション:"; Flags: unchecked
+Name: "startup"; Description: "{cm:TaskStartup}"; GroupDescription: "{cm:TaskGroup}"
+Name: "firewall"; Description: "{cm:TaskFirewall}"; GroupDescription: "{cm:TaskGroup}"
+Name: "desktopicon"; Description: "{cm:TaskDesktop}"; GroupDescription: "{cm:TaskGroup}"; Flags: unchecked
 
 [Files]
 Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\LocalSTTBridge"; Filename: "{app}\LocalSTTBridge.exe"
-Name: "{group}\LocalSTTBridge のアンインストール"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:UninstallName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\LocalSTTBridge"; Filename: "{app}\LocalSTTBridge.exe"; Tasks: desktopicon
 
 [Registry]
@@ -60,7 +75,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 ; Add Windows Firewall inbound rule for 8081/TCP on Private network if selected
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""LocalSTTBridge (TCP 8081)"" dir=in action=allow protocol=TCP localport=8081 profile=private"; Flags: runhidden waituntilterminated; Tasks: firewall
 ; Launch LocalSTTBridge after install (skipped in silent mode)
-Filename: "{app}\LocalSTTBridge.exe"; Description: "LocalSTTBridge を今すぐ起動する"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\LocalSTTBridge.exe"; Description: "{cm:LaunchNow}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 ; Terminate running process and remove firewall rule on uninstall

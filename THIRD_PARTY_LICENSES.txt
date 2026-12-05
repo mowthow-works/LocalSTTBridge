@@ -1,0 +1,61 @@
+Third-Party Software Licenses for LocalSTTBridge
+==============================================
+
+LocalSTTBridge is licensed under the MIT License (see LICENSE).
+The Windows binary distribution bundles the following third-party open-source
+components. Each component is governed by its own license as summarized below.
+
+1. Python (CPython)
+   - License: Python Software Foundation License Version 2 (PSF-2.0)
+   - Project: https://www.python.org/
+
+2. faster-whisper
+   - License: MIT License
+   - Copyright (c) SYSTRAN
+   - Project: https://github.com/SYSTRAN/faster-whisper
+
+3. CTranslate2
+   - License: MIT License
+   - Copyright (c) OpenNMT
+   - Project: https://github.com/OpenNMT/CTranslate2
+
+4. ONNX Runtime
+   - License: MIT License
+   - Copyright (c) Microsoft Corporation
+   - Project: https://github.com/microsoft/onnxruntime
+
+5. huggingface_hub
+   - License: Apache License 2.0
+   - Copyright (c) Hugging Face
+   - Project: https://github.com/huggingface/huggingface_hub
+
+6. tokenizers
+   - License: Apache License 2.0
+   - Copyright (c) Hugging Face
+   - Project: https://github.com/huggingface/tokenizers
+
+7. PyAV (av) and bundled FFmpeg libraries
+   - PyAV License: BSD 3-Clause License
+   - Project: https://github.com/PyAV-Org/PyAV
+   - Bundled FFmpeg Libraries: GNU Lesser General Public License (LGPL) v2.1+
+     Source code and build scripts for the FFmpeg libraries bundled in PyAV
+     official wheels are available at:
+     https://github.com/PyAV-Org/pyav-ffmpeg
+     https://ffmpeg.org/
+
+8. Pillow (PIL Fork)
+   - License: MIT-CMU License
+   - Copyright (c) Jeffrey A. Clark and contributors
+   - Project: https://github.com/python-pillow/Pillow
+
+9. pystray
+   - License: GNU Lesser General Public License v3.0 (LGPL-3.0)
+   - Copyright (c) Moses Palmér
+   - Project: https://github.com/moses-palmer/pystray
+   - Note: LocalSTTBridge is distributed in PyInstaller --onedir mode so that
+     pystray remains replaceable/re-linkable in accordance with LGPL-3.0.
+
+10. Whisper Models (downloaded on demand at runtime, not bundled)
+    - License: MIT License
+    - Copyright (c) OpenAI / SYSTRAN (CTranslate2 conversions)
+    - Project: https://github.com/openai/whisper
