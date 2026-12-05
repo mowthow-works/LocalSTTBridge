@@ -1,7 +1,7 @@
 # LocalSTTBridge
 
-![version](https://img.shields.io/badge/version-v0.1.0-blue)
-![platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20%2B%20WSL2-0078D6)
+![version](https://img.shields.io/badge/version-v0.2.0-blue)
+![platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(Native%20%2F%20WSL2)-0078D6)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [LocalTTSBridge](https://github.com/mowthow-works/LocalTTSBridge) と対になる、**日本語固定・PC ローカル音声認識（STT）HTTP ブリッジサーバー**です。  
@@ -24,17 +24,54 @@ Muse Gadget（M5Stack CoreS3 SE）等から 16kHz モノラル PCM WAV を `POST
 
 | ファイル | 役割 |
 |---|---|
-| `server.py` | Windows ホスト側 HTTP ブリッジ（標準ライブラリのみ、`0.0.0.0:8081`） |
-| `engine_server.py` | WSL2 venv 側 `faster-whisper` 推論エンジン（`127.0.0.1:8089`、`language="ja"` 固定） |
+| `local_stt_app.py` | Windows ネイティブ単一プロセス本体（トレイ常駐 / `--headless` モード、`language="ja"` 固定） |
+| `packaging/local_stt_bridge.spec` | PyInstaller（`--onedir`）ビルド設定 |
+| `packaging/installer.iss` | Inno Setup インストーラ定義（`LocalSTTBridge-Setup.exe`、`/VERYSILENT` 対応） |
+| `.github/workflows/build-windows.yml` | GitHub Actions（`windows-latest`）によるインストーラ＆ポータブル ZIP 自動ビルド |
+| `server.py` | WSL2 構成用 Windows ホスト側 HTTP ブリッジ（標準ライブラリのみ、`0.0.0.0:8081`） |
+| `engine_server.py` | WSL2 構成用 `faster-whisper` 推論エンジン（`127.0.0.1:8089`、`language="ja"` 固定） |
 | `wav_validator.py` | WAV ヘッダ／PCM フレーム検証および無音 WAV 生成（標準ライブラリのみ） |
 | `config.json` | 既定設定ファイル |
 | `setup_wsl_env.sh` | WSL2 内 Python 3.12 venv 構築＆ `faster-whisper` 導入スクリプト |
 | `start_stt.ps1` / `start_stt.cmd` | WSL2 エンジンの自動起動・ヘルスチェック・終了管理を含むランチャー |
-| `test_server.py` | 標準ライブラリ `unittest` による単体テスト |
+| `test_server.py` / `test_local_stt_app.py` | 標準ライブラリ `unittest` による単体テスト |
 
 ---
 
-## セットアップ
+## Windows 単体版の利用（WSL2・Python 不要 / 推奨）
+
+GitHub Actions の Artifacts または Releases から配布物を取得して利用できます。
+
+### 1. 単体インストーラ（`LocalSTTBridge-Setup.exe`）
+
+1. `LocalSTTBridge-Setup.exe` を実行してインストールします（サイレント導入時は `/VERYSILENT` を指定可能）。
+   - **追加オプション**:
+     - Windows 起動時の自動起動登録
+     - LAN 内からの接続許可（Windows ファイアウォール `8081/TCP` プライベートネットワーク自動登録）
+2. 起動するとコンソールを表示せず、**システムトレイに常駐**します。
+   - 初回起動時は `small` モデル（約 480MB）が自動で ASCII パス（既定：`C:\ProgramData\LocalSTTBridge\models`）へダウンロードされ、トレイアイコンのツールチップおよびメニューに「モデル DL 中 (XX%)」→「ウォームアップ中...」→「待機中」と進捗が表示されます。
+   - トレイメニューから `config.json`・モデルフォルダ・ログを開く操作や、終了が行えます。
+
+> **Windows Defender SmartScreen の警告について**  
+> 本インストーラは個人開発（未署名）のため、初回実行時に「Windows によって PC が保護されました」と表示される場合があります。その場合は **「詳細情報」→「実行」** を選択してください。
+
+### 2. Desktop Mascot for Muse 同梱用ポータブル版（`LocalSTTBridge-win-x64-portable.zip`）
+
+`LocalSTTBridge-win-x64-portable.zip` を展開し、`--headless` を指定して起動すると、トレイアイコンを表示せずに子プロセスとして制御・終了できます。
+
+```powershell
+.\LocalSTTBridge.exe --headless --host 127.0.0.1 --port 8081 --model-dir C:\ProgramData\LocalSTTBridge\models
+```
+
+主な CLI オプション：
+- `--headless` : トレイアイコン非表示（標準出力・ログファイルへ出力、`SIGINT`/`SIGTERM` で終了）
+- `--host <HOST>` / `--port <PORT>` : 待受ホスト・ポートの上書き
+- `--model-dir <DIR>` : モデルキャッシュ保存先（日本語ユーザー名パス回避のため ASCII パス推奨）
+- `--model <NAME>` / `--device <DEV>` / `--compute-type <TYPE>` / `--no-warmup`
+
+---
+
+## 開発者向けセットアップ（WSL2 2段構成）
 
 ### 前提環境
 - Windows 10 / 11 + Python 3（標準ライブラリのみ使用）
@@ -124,6 +161,7 @@ wsl bash setup_wsl_env.sh
 | `wsl_venv` | - | `"~/venvs/local-stt-bridge"` | WSL2 側 venv パス |
 | `beam_size` | - | `5` | Whisper ビーム幅 |
 | `vad_filter` | - | `true` | Silero VAD フィルタ有効化 |
+| `model_dir` | `STT_MODEL_DIR` | ASCII 自動解決 | Windows 単体版のモデル保存先（既定は `C:\ProgramData\LocalSTTBridge\models` 等の ASCII パス） |
 
 ---
 

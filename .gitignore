@@ -11,3 +11,8 @@ config - *.json
 *.wav
 *.log
 .env
+
+# Build artifacts
+build/
+dist/
+packaging/app.ico
