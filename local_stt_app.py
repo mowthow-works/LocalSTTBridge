@@ -19,6 +19,7 @@ import io
 import json
 import logging
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -409,22 +410,31 @@ def load_and_warmup_model(
         # Download model with progress tracking if it's a known model name (not a local dir)
         model_path_or_name = state.model_name
         if not Path(state.model_name).exists():
-            try:
-                from faster_whisper.utils import _MODELS  # type: ignore[import-not-found]
-                import huggingface_hub  # type: ignore[import-not-found]
+            from faster_whisper.utils import _MODELS  # type: ignore[import-not-found]
+            import huggingface_hub  # type: ignore[import-not-found]
 
-                repo_id = _MODELS.get(state.model_name, state.model_name)
-                allow_patterns = [
-                    "config.json",
-                    "preprocessor_config.json",
-                    "model.bin",
-                    "tokenizer.json",
-                    "vocabulary.*",
-                ]
+            repo_id = _MODELS.get(state.model_name, state.model_name)
+            safe_name = state.model_name.replace("/", "_").replace("\\", "_")
+            local_model_dir = model_dir / safe_name
+            local_model_dir.mkdir(parents=True, exist_ok=True)
+            allow_patterns = [
+                "config.json",
+                "preprocessor_config.json",
+                "model.bin",
+                "tokenizer.json",
+                "vocabulary.*",
+            ]
+
+            if (local_model_dir / "model.bin").exists():
+                logger.info("Using cached model directory: %s", local_model_dir)
+                model_path_or_name = str(local_model_dir)
+            else:
                 t_dl = time.monotonic()
+                # Use local_dir so huggingface_hub stores real files without symlinks
+                # (avoids Windows WinError 448 untrusted mount point error in ProgramData).
                 model_path_or_name = huggingface_hub.snapshot_download(
                     repo_id,
-                    cache_dir=str(model_dir),
+                    local_dir=str(local_model_dir),
                     allow_patterns=allow_patterns,
                     tqdm_class=_make_progress_tqdm(state, logger),
                 )
@@ -432,14 +442,18 @@ def load_and_warmup_model(
                     logger.warning("model.bin missing in %s; retrying with force_download=True", model_path_or_name)
                     model_path_or_name = huggingface_hub.snapshot_download(
                         repo_id,
-                        cache_dir=str(model_dir),
+                        local_dir=str(local_model_dir),
                         allow_patterns=allow_patterns,
                         force_download=True,
                         tqdm_class=_make_progress_tqdm(state, logger),
                     )
                 logger.info("Model files ready in %.2fs: %s", time.monotonic() - t_dl, model_path_or_name)
-            except Exception as exc:
-                logger.warning("Pre-download hook skipped (%s); falling back to WhisperModel", exc)
+
+            # Clean up legacy HF symlink cache folders (models--*) if present
+            for legacy_dir in model_dir.glob("models--*"):
+                if legacy_dir.is_dir():
+                    logger.info("Removing legacy HF cache directory: %s", legacy_dir)
+                    shutil.rmtree(legacy_dir, ignore_errors=True)
 
         state.update(
             status="loading",
